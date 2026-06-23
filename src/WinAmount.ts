@@ -54,7 +54,7 @@ export class WinAmount extends Container {
             }
         }, 0);
 
-        // 3. Акцент (accent)
+        // 3. Акцент (ANIM_CONFIG.accent)
         this.timeline.to(this.textObj.scale, {
             x: ANIM_CONFIG.accent.scaleBump,
             y: ANIM_CONFIG.accent.scaleBump,
@@ -64,7 +64,7 @@ export class WinAmount extends Container {
             ease: 'sine.inOut'
         }, rollDuration); 
 
-        // 4. Уход вверх (exit)
+        // 4. Уход вверх (ANIM_CONFIG.exit)
         this.timeline.to(this.textObj, {
             y: ANIM_CONFIG.exit.yOffset,
             alpha: 0,
