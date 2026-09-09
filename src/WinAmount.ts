@@ -3,33 +3,43 @@ import gsap from 'gsap';
 import { ANIM_CONFIG } from './config';
 import { TEXT_STYLES } from './styles';
 
+/**
+ * Всплывающая сумма выигрыша.
+ *
+ * Инстанс переиспользуется: playAnimation() полностью задаёт начальное
+ * состояние, поэтому один и тот же объект можно гонять сколько угодно раз.
+ * Владелец (WinAmountPool) узнаёт об окончании через onFinished.
+ */
 export class WinAmount extends Container {
     private textObj: Text;
     private timeline: gsap.core.Timeline | null = null;
+    private onFinished: ((winAmount: WinAmount) => void) | null = null;
 
-    constructor(x: number, y: number) {
+    constructor() {
         super();
-        this.x = x;
-        this.y = y;
 
         this.textObj = new Text({ text: '$0.00', style: TEXT_STYLES.winAmount });
         this.textObj.anchor.set(0.5);
         this.textObj.alpha = 0;
-        
+
         this.addChild(this.textObj);
     }
 
-    public playAnimation(targetAmount: number) {
+    public playAnimation(targetAmount: number, x: number, y: number, onFinished?: (winAmount: WinAmount) => void) {
         if (this.timeline) this.timeline.kill();
 
+        this.x = x;
+        this.y = y;
+        this.onFinished = onFinished ?? null;
+
         this.timeline = gsap.timeline({
-            onComplete: () => this.destroyComponent()
+            onComplete: () => this.finish()
         });
 
         // 1. Появление (ANIM_CONFIG.appear)
         this.textObj.y = ANIM_CONFIG.appear.yOffset;
         this.textObj.scale.set(ANIM_CONFIG.appear.startScale);
-        
+
         this.timeline.to(this.textObj, {
             y: 0,
             alpha: 1,
@@ -40,6 +50,8 @@ export class WinAmount extends Container {
         }, 0);
 
         // 2. Докрутка (ANIM_CONFIG.roll)
+        // Длительность по log10 суммы: $0.20 и $250.00 не должны крутиться одинаково,
+        // но и разброс в 3 порядка нельзя переносить в тайминг один к одному.
         let rollDuration = Math.log10(targetAmount || 1) * ANIM_CONFIG.roll.baseMultiplier;
         rollDuration = Math.max(ANIM_CONFIG.roll.minDuration, Math.min(ANIM_CONFIG.roll.maxDuration, rollDuration));
 
@@ -62,7 +74,7 @@ export class WinAmount extends Container {
             yoyo: true,
             repeat: 1,
             ease: 'sine.inOut'
-        }, rollDuration); 
+        }, rollDuration);
 
         // 4. Уход вверх (ANIM_CONFIG.exit)
         this.timeline.to(this.textObj, {
@@ -73,7 +85,18 @@ export class WinAmount extends Container {
         }, rollDuration + ANIM_CONFIG.accent.duration);
     }
 
-    private destroyComponent() {
-        this.destroy({ children: true });
+    /** Оборвать анимацию и сразу вернуть объект владельцу. */
+    public stop() {
+        if (this.timeline) this.timeline.kill();
+        this.finish();
+    }
+
+    private finish() {
+        this.timeline = null;
+        this.textObj.alpha = 0;
+
+        const onFinished = this.onFinished;
+        this.onFinished = null;
+        onFinished?.(this);
     }
 }

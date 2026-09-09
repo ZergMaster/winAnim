@@ -1,6 +1,7 @@
 import './style.css';
 import { Application } from 'pixi.js';
-import { WinAmount } from './WinAmount';
+import { WinAmountPool } from './WinAmountPool';
+import { DemoPanel } from './DemoPanel';
 
 (async () => {
     const app = new Application();
@@ -8,29 +9,35 @@ import { WinAmount } from './WinAmount';
         width: window.innerWidth,
         height: window.innerHeight,
         backgroundColor: 0x000000,
+        antialias: true,
+        resolution: window.devicePixelRatio || 1,
+        autoDensity: true,
     });
 
     document.body.appendChild(app.canvas);
 
-    const presets = [0.20, 5.00, 250.00];
-    let presetIndex = 0;
+    const pool = new WinAmountPool(app.stage);
+    let panel: DemoPanel;
 
-    app.canvas.addEventListener('click', (e) => {
-        const rect = app.canvas.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top - 20;
+    const play = (amount: number, x: number, y: number) => {
+        pool.play(amount, x, y);
+        panel.setPoolSize(pool.size);
+    };
 
-        const amount = presets[presetIndex];
-        presetIndex = (presetIndex + 1) % presets.length;
-
-        const winAnim = new WinAmount(x, y);
-        app.stage.addChild(winAnim);
-        
-        winAnim.playAnimation(amount);
+    // Кнопка WIN — всплывашка в центре, как в игре, где она привязана
+    // к области катушек.
+    panel = new DemoPanel((amount) => {
+        play(amount, app.screen.width / 2, app.screen.height / 2);
     });
 
-    const info = document.createElement('div');
-    info.innerText = "Lets click some place";
-    info.className = 'info-hint';
-    document.body.appendChild(info);
+    // Клик по канвасу — выигрыш в точке клика: так видно, что компонент
+    // не привязан к одной позиции на экране.
+    app.canvas.addEventListener('click', (e) => {
+        const rect = app.canvas.getBoundingClientRect();
+        play(panel.amount, e.clientX - rect.left, e.clientY - rect.top - 20);
+    });
+
+    window.addEventListener('resize', () => {
+        app.renderer.resize(window.innerWidth, window.innerHeight);
+    });
 })();
